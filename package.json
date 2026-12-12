@@ -1,0 +1,33 @@
+{
+  "name": "mistakedna",
+  "private": true,
+  "version": "1.9.4",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail -n API,WEB -c cyan,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:api": "npm run dev -w backend",
+    "dev:web": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "test": "npm run test -w backend && node --test frontend/test/*.test.mjs",
+    "db:doctor": "npm run db:doctor -w backend",
+    "check:structure": "node scripts/check-structure.mjs",
+    "postgres:inspect": "npm run postgres:inspect -w backend",
+    "postgres:doctor": "npm run postgres:doctor -w backend",
+    "migration:preflight": "npm run migration:preflight -w backend",
+    "migration:dry-run": "npm run migration:dry-run -w backend",
+    "verify:release": "npm run check:structure && npm test && npm run build",
+    "migration:audit": "npm run migration:audit -w backend",
+    "backup:mongo": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/backup-mongodb.ps1",
+    "migration:copy:staging": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/migration-copy-staging.ps1",
+    "dev:postgres": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/start-postgres-local.ps1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

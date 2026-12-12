@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+backend/.data/
+*.loggit
+.DS_Store
+coverage/
+# Database backups and local migration artifacts
+*.archive
+*.archive.gz
+*.dump
+*.sql.gz
+*.backup

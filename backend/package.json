@@ -1,0 +1,32 @@
+{
+  "name": "@mistakedna/backend",
+  "private": true,
+  "version": "1.9.4",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "seed": "node scripts/seed.js",
+    "db:doctor": "node scripts/db-doctor.js",
+    "postgres:doctor": "node scripts/postgres-doctor.js",
+    "migration:preflight": "node scripts/migration-preflight.js",
+    "postgres:inspect": "node scripts/postgres-inspect.js",
+    "migration:dry-run": "node scripts/migration-dry-run.js",
+    "migration:audit": "node scripts/migration-audit.js",
+    "migration:copy": "node scripts/migration-copy.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.18.0",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.16.3"
+  }
+}

@@ -1,0 +1,53 @@
+MistakeDNA v1.4 — профили учеников + Telegram-уведомления
+В этом обновлении: учитель открывает профиль ученика из списка группы.
+Уведомления о новых регистрациях в Telegram настраиваются в backend/.env.
+См. UPGRADE_v1.4.md. Если видишь ошибку 500, прочитай FIX_v1.3.md.
+
+MISTAKEDNA — КАК ЗАПУСТИТЬ НА WINDOWS
+
+1. Распакуй ZIP
+2. Открой папку MistakeDNA через Visual Studio Code
+3. Открой терминал PowerShell в корневой папке проекта
+4. Выполни:
+
+   npm install
+   Copy-Item backend\.env.example backend\.env
+   npm run dev
+
+5. Открой http://localhost:3000
+
+Демо ученик: student@demo.test
+Демо учитель: teacher@demo.test
+Пароль: Demo12345!
+Код группы: DEMO2026
+
+MongoDB и OpenAI для первого запуска НЕ нужны.
+
+При желании в backend/.env:
+MONGO_URI=mongodb://127.0.0.1:27017/mistakedna
+OPENAI_API_KEY=свой_ключ
+OPENAI_MODEL=gpt-4.1-mini
+
+Не публикуй .env, пароль MongoDB и API ключ.
+
+Если PowerShell блокирует npm, попробуй:
+  npm.cmd install
+  npm.cmd run dev
+
+Инструкции подробнее: README.md
+
+
+НОВОЕ: ПОДДЕРЖКА И TELEGRAM
+Открой http://localhost:3000/support
+Контакт поддержки: https://t.me/MistakeDNA_SupportBot. Телефон по умолчанию не публикуется.
+Telegram-бот вынесен в отдельный проект MistakeDNA-telegram-bot. Как его настроить — файл TELEGRAM_SETUP.md.
+Если у тебя остались данные предыдущей версии — прочитай UPGRADE_NOTES.md перед заменой файлов.
+
+
+MistakeDNA v1.2 — ВАЖНЫЕ ДОПОЛНЕНИЯ
+- Бот в Telegram: @MistakeDNA_SupportBot. Задавай вопросы /ask или просто текстом.
+- Локальный аккаунт ученика: student@demo.test / Demo12345!
+- Локальный аккаунт учителя: teacher@demo.test / Demo12345!
+- Новый ученик регистрируется без кода; новый учитель — с TEACHER_INVITE_CODE из backend/.env.
+- Для безопасного обновления старой версии см. UPGRADE_v1.2.md и сохрани backend/.env и backend/.data/dev.json.
+- Telegram-бот поддержки теперь отдельный проект: MistakeDNA-telegram-bot.
