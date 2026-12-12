@@ -1,9 +1,9 @@
 'use client';
 import LanguageSwitcher from './LanguageSwitcher';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {Activity,ArrowDownRight,ArrowLeft,ArrowRight,BarChart3,BookOpen,BrainCircuit,CalendarCheck,CreditCard,Shield,Check,CheckCircle2,ChevronDown,ChevronRight,ClipboardCheck,Clock3,Dna,GraduationCap,Headphones,House,Lightbulb,LoaderCircle,LogOut,Menu,Plus,RefreshCcw,SearchCheck,Settings2,ShieldCheck,Sparkles,Target,TrendingUp,UserRound,Users,Wifi, X, AlertCircle, Copy, Hash, Bolt} from 'lucide-react';
+import {Activity,ArrowLeft,ArrowRight,BarChart3,BookOpen,BrainCircuit,CalendarCheck,CreditCard,Shield,Check,CheckCircle2,ChevronDown,ChevronRight,ClipboardCheck,Clock3,Dna,GraduationCap,Headphones,House,Lightbulb,LoaderCircle,LogOut,Menu,Plus,RefreshCcw,Settings2,ShieldCheck,Sparkles,Target,TrendingUp,UserRound,Users,X, AlertCircle, Copy} from 'lucide-react';
 import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import Brand from './Brand';
 import WhyFollowup from './WhyFollowup';

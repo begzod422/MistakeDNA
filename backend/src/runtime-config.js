@@ -39,3 +39,17 @@ export function isAllowedOrigin(from, allowed, production = false) {
     return false;
   }
 }
+
+// TRUST_PROXY tells Express how many reverse proxies sit in front of the API (for example the Vercel
+// proxy and the Render load balancer). Without it every visitor looks like the same IP address, so the
+// login and code rate limits become one shared bucket for the whole site.
+// Accepts: a number of proxies ("2"), "loopback"/"uniquelocal", or a comma-separated list of subnets.
+export function parseTrustProxy(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || raw.toLowerCase() === 'false') return false;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  if (raw.toLowerCase() === 'true') {
+    throw new Error('TRUST_PROXY=true would trust any X-Forwarded-For sent by a visitor. Use the number of proxies instead, for example TRUST_PROXY=2');
+  }
+  return raw.includes(',') ? raw.split(',').map(x => x.trim()).filter(Boolean) : raw;
+}

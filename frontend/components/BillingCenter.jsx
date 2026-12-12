@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {api} from '../lib/api';
 import Link from 'next/link';
-import {ArrowRight,CheckCircle2,CreditCard,FileUp,History,LoaderCircle,ShieldCheck,XCircle,Bell,RefreshCw} from 'lucide-react';
+import {ArrowRight,CheckCircle2,FileUp,History,LoaderCircle,ShieldCheck,Bell,RefreshCw} from 'lucide-react';
 
 const money=n=>new Intl.NumberFormat('ru-RU').format(n||0)+' UZS';
 export default function BillingCenter({locale='ru',user}){

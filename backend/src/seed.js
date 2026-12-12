@@ -7,9 +7,21 @@ import {challengeQuestions} from './challenge-questions.js';
 export async function seed(){
   const current=await store.all('questions');
   const existingIds=new Set(current.map(q=>q.id));
-  const newQuestions=[...questions,...challengeQuestions].filter(q=>!existingIds.has(q.id));
+  const stock=[...questions,...challengeQuestions];
+  const newQuestions=stock.filter(q=>!existingIds.has(q.id));
   for(const q of newQuestions)await store.insert('questions',q);
-  if(newQuestions.length)console.log(`✅ ${newQuestions.length} grammar questions added (total ${questions.length})`);
+  if(newQuestions.length)console.log(`✅ ${newQuestions.length} grammar questions added (total ${current.length+newQuestions.length})`);
+  // Bring built-in questions in line with the current bank, so fixes to wording, explanations and answer
+  // order reach databases that were seeded by an older version. Past attempts keep their own copy of each question.
+  let refreshed=0;
+  const byId=new Map(current.map(q=>[q.id,q]));
+  for(const q of stock){
+    const old=byId.get(q.id);
+    if(!old)continue;
+    const changed=['topic','text','options','correct','tag','difficulty','explanation'].some(k=>JSON.stringify(old[k])!==JSON.stringify(q[k]));
+    if(changed){const {id:_id,...patch}=q;await store.update('questions',q.id,patch);refreshed++;}
+  }
+  if(refreshed)console.log(`🔄 ${refreshed} built-in questions refreshed`);
   const isDemo=process.env.NODE_ENV!=='production' && (process.env.SEED_DEMO==='true'||(!mongoMode && !postgresMode && process.env.SEED_DEMO!=='false'));
   if(!isDemo)return;
   const users=await store.all('users');

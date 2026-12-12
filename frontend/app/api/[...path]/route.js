@@ -16,6 +16,11 @@ export async function proxyToBackend(request, context) {
     if (value) headers.set(name, value);
   }
 
+  // The backend rate-limits per client address. Without these headers every visitor would look like the
+  // proxy itself and share one limit. The hosting platform (Vercel) sets them, visitors cannot forge them.
+  const clientIp = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip');
+  if (clientIp) headers.set('x-forwarded-for', clientIp);
+
   try {
     const options = {
       method: request.method,

@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import {store} from './storage.js';
 import {topicDefinitions} from './questions.js';
 import {origins,production} from './config/env.js';
-import {isAllowedOrigin} from './runtime-config.js';
+import {isAllowedOrigin,parseTrustProxy} from './runtime-config.js';
 import {originGuard} from './middleware/security.js';
 import {requireUser,teacherOnly,studentOnly} from './middleware/auth.js';
 import {aiLimit} from './middleware/rateLimit.js';
@@ -19,6 +19,8 @@ import apiRouter from './routes/index.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+  if (trustProxy !== false) app.set('trust proxy', trustProxy);
   app.use(helmet());
   app.use(cors({origin: (from, cb) => cb(null, isAllowedOrigin(from, origins, production)), credentials: true}));
   app.use(express.json({limit: '32kb'}));

@@ -105,7 +105,15 @@ const localizedRules = {
   'ing_form': {ru:'После am/is/are в Present Continuous основной глагол получает -ing.',uz:'Present Continuous da am/is/are dan keyin fe’lga -ing qo‘shiladi.'},
   'negative_continuous': {ru:'В отрицательном Present Continuous not ставим после am/is/are.',uz:'Present Continuous inkorida not am/is/are dan keyin keladi.'},
 };
+// The correct answer used to sit on option B in half of the questions, so a learner could guess by position.
+// This moves it to a fixed rotating slot (A, B, C, D, A, ...) by swapping two options. It is deterministic,
+// so question IDs and wording stay stable between restarts.
+export function balanceAnswerPosition(options,correct,target){
+  const next=[...options];
+  [next[correct],next[target]]=[next[target],next[correct]];
+  return {options:next,correct:target};
+}
 export const questions = rows.map(([topic,text,options,correct,tag,explanation],index)=>({
- id:`q${String(index+1).padStart(3,'0')}`,topic,text,options,correct,tag,
+ id:`q${String(index+1).padStart(3,'0')}`,topic,text,...balanceAnswerPosition(options,correct,index%4),tag,
  explanation:{en:explanation,ru:localizedRules[tag]?.ru||explanation,uz:localizedRules[tag]?.uz||explanation},difficulty:'beginner'
 }));

@@ -1,0 +1,53 @@
+*** Begin Patch
+*** Update File: backend/test/email-codes.test.js
+@@
+ async function freePort(){const srv=net.createServer();await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;await new Promise(r=>srv.close(r));return port}
+async function stopChild(child){
+ if(!child||child.exitCode!==null||child.signalCode!==null)return;
+ await new Promise(resolve=>{
+  child.once('close',resolve);
+  if(!child.kill()){
+   child.removeListener('close',resolve);
+   resolve();
+  }
+ });
+}
+// On Windows, killing a child is asynchronous. Wait for its `close` event
+// before removing the working directory that the child may still be using.
+async function stopChild(child){
+ if(!child||child.exitCode!==null||child.signalCode!==null)return;
+ await new Promise(resolve=>{
+  child.once('close',resolve);
+  if(!child.kill()){
+   child.removeListener('close',resolve);
+   resolve();
+  }
+ });
+}
++// On Windows, killing a child is asynchronous. Wait for its `close` event
++// before removing the working directory that the child may still be using.
++async function stopChild(child){
++ if(!child||child.exitCode!==null||child.signalCode!==null)return;
++ await new Promise(resolve=>{
++  child.once('close',resolve);
++  if(!child.kill()){
++   child.removeListener('close',resolve);
++   resolve();
++  }
++ });
++}
+ async function start(cwd,port){
+@@
+await stopChild(child);throw Error('Timed out: '+state.logs.slice(-800));
++ await stopChild(child);throw Error('Timed out: '+state.logs.slice(-800));
+@@
+}finally{
+  if(run)await stopChild(run.child);
+  await rm(cwd,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+}
++}finally{
+  if(run)await stopChild(run.child);
+  await rm(cwd,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+}
+ });
+*** End Patch

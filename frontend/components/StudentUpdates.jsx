@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {ArrowRight,BookOpen,CheckCircle2,ClipboardList,GraduationCap,MessageSquare,RefreshCw,Sparkles} from 'lucide-react';
+import {ArrowRight,BookOpen,CheckCircle2,ClipboardList,GraduationCap,MessageSquare,Sparkles} from 'lucide-react';
 import {api} from '../lib/api';
 import {tV15} from '../lib/v15';
 import {errorInLanguage} from '../lib/copy';

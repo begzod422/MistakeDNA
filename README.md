@@ -223,3 +223,7 @@ npm run build
 The v1.9.1 implementation adds Free, Premium, Pro and Elite plans, manual receipt checkout, a non-production demo settlement path, a Premium Zone, subscription history/cancellation, backend-enforced monthly answer and AI quotas, notifications, user moderation and an admin audit trail. See `UPGRADE_v1.9.1_BILLING_ADMIN.md` for exact setup and verification steps.
 
 **Important:** the PostgreSQL change is additive and must be reviewed/applied as `backend/migrations/postgres/002_billing_admin_additive.sql` in staging before a PostgreSQL deployment. Do not run production migrations or deploy without separate owner approval. Admin accounts are never created by public registration; `backend/scripts/promote-admin.js` is a manual, approval-gated operator command. Receipt checkout is manual review, not a live payment gateway; Demo settlement is disabled in production.
+
+## Деплой за прокси: TRUST_PROXY
+
+Если фронтенд на Vercel, а API на Render (или за любым другим обратным прокси), задай в окружении бэкенда `TRUST_PROXY` равным числу прокси перед API (обычно `2`). Без этого все посетители выглядят для API как один IP-адрес, и лимиты входа и кодов (25 попыток за 15 минут) становятся общими для всего сайта. Значение `true` намеренно запрещено: оно позволяет подделать IP. Локально переменную оставь пустой.
