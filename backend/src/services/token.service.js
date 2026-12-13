@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import {isBanned} from './ban.service.js';
 import {createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {store} from '../storage.js';
 import {production,jwtSecret,refreshSecret,ACCESS_TTL_SECONDS,REFRESH_TTL_SECONDS,MAX_REFRESH_SESSIONS} from '../config/env.js';
@@ -49,7 +50,7 @@ export async function rotateSession(refreshToken) {
   const payload = typeof refreshToken === 'string' ? verifyRefreshToken(refreshToken) : null;
   if (!payload) return null;
   const user = await store.byId('users', payload.sub);
-  if (!user || user.status === 'suspended') return null;
+  if (!user || isBanned(user)) return null;
   const entry = (user.refreshTokens || []).find(x => x.jti === payload.jti);
   if (!entry || entry.expiresAt <= Date.now() || !sameHash(Buffer.from(entry.hash, 'hex'), sha256(refreshToken))) return null;
   const without = (user.refreshTokens || []).filter(x => x.jti !== payload.jti);

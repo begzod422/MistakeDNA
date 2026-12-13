@@ -10,6 +10,7 @@ import {TELEGRAM_BOT_URL} from '../lib/support';
 import useLocale from '../lib/useLocale';
 import {t18} from '../lib/v18';
 import {authCopy,codeCopy} from '../lib/auth-copy';
+import {banMessage} from '../lib/admin-copy';
 import AuthShell from './AuthShell';
 import PasswordMeter from './PasswordMeter';
 import {redirectAfterAuth as goHome,joinFromUrl} from '../lib/auth-redirect';
@@ -31,6 +32,7 @@ export default function AuthForm({mode}){
  const [touched,setTouched]=useState({});
  const [submitted,setSubmitted]=useState(false);
  const [serverField,setServerField]=useState(null); // {field,code}
+ const [ban,setBan]=useState(null);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
  const [config,setConfig]=useState(null);
@@ -67,7 +69,7 @@ export default function AuthForm({mode}){
 
  async function submit(e){
   e.preventDefault();if(loading)return;
-  setError('');setServerField(null);
+  setError('');setServerField(null);setBan(null);
   if(!isLogin){
    setSubmitted(true);
    const first=['name','email','password','invite','agree'].find(k=>errors[k]);
@@ -86,6 +88,7 @@ export default function AuthForm({mode}){
    redirectAfterAuth(result.user);
   }catch(err){
    const m=err.message;
+    if(err.ban){setBan(err.ban);return}
    if(isLogin&&m==='Email not verified'){router.push(verifyUrl(email.trim()));return}
    if(!isLogin&&m==='Email already registered'){setServerField({field:'email'});document.getElementById('f-email')?.focus()}
    else if(!isLogin&&m==='TEACHER_CODE_INVALID')setServerField({field:'invite'});
@@ -121,6 +124,7 @@ export default function AuthForm({mode}){
       <FieldError id="agree">{shown('agree')&&a.agreeErr}</FieldError>
      </div>}
      {resetDone&&isLogin&&<div className="auth-notice" role="status">{codeCopy(locale).resetDone}</div>}
+     {ban&&<div className="error-message ban-notice" role="alert"><div><b>{banMessage(ban,locale).title}</b><p>{banMessage(ban,locale).lines.join(' ')}</p></div></div>}
      {error&&<div className="error-message" role="alert">{errorInLanguage(error,locale)}</div>}
      <button type="submit" disabled={loading} className="button button-primary button-wide">{loading?<><Loader2 size={18} className="spin"/>{isLogin?tx('loading'):a.creating}</>:<>{tx(isLogin?'authSignIn':'authSignUp')}<ArrowRight size={18}/></>}</button>
     </form>

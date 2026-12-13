@@ -1,5 +1,6 @@
 import {createHash,randomUUID,createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {analyze} from './analytics.js';
+import {banInfo} from './services/ban.service.js';
 
 const now=()=>new Date().toISOString();
 const fail=(res,code,error)=>res.status(code).json({error});
@@ -12,6 +13,7 @@ const defaults=[
  {id:'elite',code:'elite',name:'Elite',price:99000,currency:'UZS',periodDays:30,active:true,sort:3,features:['Всё из Pro','Максимальные лимиты','Приоритетная обработка','Полный доступ к Premium Zone'],limits:{aiAnalyses:300,monthlyAnswers:20000}},
 ];
 const publicPlan=({id,code,name,price,currency,periodDays,features,limits,active})=>({id,code,name,price,currency,periodDays,features,limits,active});
+const publicSubscription=({id,planCode,status,startsAt,endsAt,cancelAtPeriodEnd,source})=>({id,planCode,status,startsAt,endsAt,cancelAtPeriodEnd:!!cancelAtPeriodEnd,source:source||'receipt'});
 const adminOnly=(req,res,next)=>req.user?.role==='admin'?next():fail(res,403,'Admin access required');
 
 function receiptKey(){
@@ -75,7 +77,7 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   const payments=(await store.all('payments')).filter(p=>p.userId===req.user.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,30).map(({id,planCode,amount,currency,status,createdAt,updatedAt})=>({id,planCode,amount,currency,status,createdAt,updatedAt}));
   const notifications=(await store.all('notifications')).filter(n=>n.userId===req.user.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,30);
   const since=Date.now()-30*86400000;const usage=(await store.all('billingUsage')).filter(x=>x.userId===req.user.id&&x.type==='ai'&&Date.parse(x.createdAt)>=since).length;
-  res.json({plan:publicPlan(plan),subscription,payments,notifications,testMode:!!testMode,usage:{aiAnalyses:usage,aiLimit:plan.limits?.aiAnalyses??0,answersLimit:plan.limits?.monthlyAnswers??0}});
+  res.json({plan:publicPlan(plan),subscription:subscription?publicSubscription(subscription):null,payments,notifications,testMode:!!testMode,usage:{aiAnalyses:usage,aiLimit:plan.limits?.aiAnalyses??0,answersLimit:plan.limits?.monthlyAnswers??0}});
  }));
  app.post('/api/billing/checkout',requireUser,safe(async(req,res)=>{
   const code=String(req.body?.planCode||'').toLowerCase();const plans=await ensurePlans();const plan=plans.find(p=>p.code===code&&p.active);
@@ -84,7 +86,7 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   const existing=(await store.all('payments')).find(p=>p.userId===req.user.id&&p.planCode===code&&['pending_receipt','under_review'].includes(p.status));
   if(existing)return res.status(200).json({payment:{id:existing.id,amount:existing.amount,currency:existing.currency,status:existing.status},reused:true});
   const payment={id:randomUUID(),userId:req.user.id,planCode:plan.code,planName:plan.name,amount:plan.price,currency:plan.currency,status:'pending_receipt',testMode:!!testMode,createdAt:now(),updatedAt:now()};
-  await store.insert('payments',payment);await notify(req.user.id,'payment','Заказ создан',`Заказ ${plan.name} создан. Загрузите чек для проверки.`,{paymentId:payment.id});
+  await store.insert('payments',payment);await notify(req.user.id,'payment','Заказ создан',`Заказ ${plan.name} создан. Загрузите чек для проверки.`,{paymentId:payment.id,key:'order_created',plan:plan.name});
   res.status(201).json({payment:{id:payment.id,amount:payment.amount,currency:payment.currency,status:payment.status},testMode:!!testMode});
  }));
  // Receipt bytes are accepted only as application/octet-stream; JSON limits remain unchanged.
@@ -106,13 +108,13 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   const receipt={id:previous?.id||randomUUID(),paymentId:payment.id,userId:req.user.id,mime,extension:ext,size:data.length,sha256,encryptedData:encryptReceipt(data,key),createdAt:now()};
   if(previous)await store.update('paymentReceipts',previous.id,receipt);else await store.insert('paymentReceipts',receipt);
   await store.update('payments',payment.id,{status:'under_review',updatedAt:now()});
-  await notify(req.user.id,'payment','Чек отправлен','Чек получен и ожидает проверки.',{paymentId:payment.id});
+  await notify(req.user.id,'payment','Чек отправлен','Чек получен и ожидает проверки.',{paymentId:payment.id,key:'receipt_sent'});
   res.status(201).json({ok:true,status:'under_review'});
  }));
  app.post('/api/billing/subscription/cancel',requireUser,safe(async(req,res)=>{
   const sub=await currentSubscription(req.user.id);if(!sub)return fail(res,404,'Active subscription not found');
   const updated=await store.update('subscriptions',sub.id,{status:'cancel_at_period_end',cancelAtPeriodEnd:true,updatedAt:now()});
-  await notify(req.user.id,'subscription','Автопродление отключено','Доступ сохранится до конца оплаченного периода.',{subscriptionId:sub.id});
+  await notify(req.user.id,'subscription','Автопродление отключено','Доступ сохранится до конца оплаченного периода.',{subscriptionId:sub.id,key:'auto_renew_off'});
   res.json({subscription:updated});
  }));
  app.patch('/api/billing/notifications/:id/read',requireUser,safe(async(req,res)=>{
@@ -127,14 +129,14 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   if(!['pending_receipt','under_review'].includes(payment.status))return fail(res,409,'Payment is not awaiting demo settlement');
   const plan=(await ensurePlans()).find(p=>p.code===payment.planCode);if(!plan)return fail(res,404,'Plan unavailable');
   const sub=await createSubscription(payment,plan,'demo');await store.update('payments',payment.id,{status:'demo_paid',updatedAt:now()});
-  await notify(req.user.id,'subscription','Тестовая подписка активирована',`${plan.name} активирован в Demo-режиме. Реального платежа не было.`,{subscriptionId:sub.id});
+  await notify(req.user.id,'subscription','Тестовая подписка активирована',`${plan.name} активирован в Demo-режиме. Реального платежа не было.`,{subscriptionId:sub.id,key:'demo_activated',plan:plan.name});
   res.status(201).json({subscription:sub,notice:'Demo only: no real money was charged.'});
  }));
 
  // Admin APIs. Admin role is intentionally not assignable through public registration.
  app.get('/api/admin/overview',requireUser,adminOnly,safe(async(req,res)=>{
   const [users,payments,subscriptions,receipts,plans]=await Promise.all(['users','payments','subscriptions','paymentReceipts','plans'].map(x=>store.all(x)));
-  res.json({counts:{users:users.length,pendingPayments:payments.filter(p=>['pending_receipt','under_review'].includes(p.status)).length,activeSubscriptions:subscriptions.filter(s=>s.status==='active'&&Date.parse(s.endsAt)>Date.now()).length,receipts:receipts.length},recentPayments:payments.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,20).map(({id,userId,planCode,amount,currency,status,createdAt})=>({id,userId,planCode,amount,currency,status,createdAt})),plans:plans.map(publicPlan)});
+  res.json({counts:{users:users.length,pendingPayments:payments.filter(p=>['pending_receipt','under_review'].includes(p.status)).length,activeSubscriptions:subscriptions.filter(s=>s.status==='active'&&Date.parse(s.endsAt)>Date.now()).length,receipts:receipts.length,suspendedUsers:users.filter(u=>banInfo(u)).length,premiumUsers:new Set(subscriptions.filter(x=>['active','cancel_at_period_end'].includes(x.status)&&Date.parse(x.startsAt)<=Date.now()&&Date.parse(x.endsAt)>Date.now()).map(x=>x.userId)).size},recentPayments:payments.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,20).map(({id,userId,planCode,amount,currency,status,createdAt})=>({id,userId,planCode,amount,currency,status,createdAt})),plans:plans.map(publicPlan)});
  }));
  app.get('/api/admin/payments',requireUser,adminOnly,safe(async(req,res)=>{
   const payments=(await store.all('payments')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,200);
@@ -152,11 +154,11 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   const submittedReceipt=(await store.all('paymentReceipts')).find(r=>r.paymentId===payment.id);if(!submittedReceipt)return fail(res,409,'Payment receipt is missing');
   if(decision==='reject'){ 
    await store.update('payments',payment.id,{status:'rejected',updatedAt:now(),reviewedBy:req.user.id});
-   await notify(payment.userId,'payment','Чек отклонён','Пожалуйста, проверьте чек и отправьте его повторно.',{paymentId:payment.id});
+   await notify(payment.userId,'payment','Чек отклонён','Пожалуйста, проверьте чек и отправьте его повторно.',{paymentId:payment.id,key:'receipt_rejected'});
   }else{
    const plan=(await ensurePlans()).find(p=>p.code===payment.planCode);if(!plan)return fail(res,409,'Plan no longer exists');
    const sub=await createSubscription(payment,plan,'receipt');await store.update('payments',payment.id,{status:'approved',updatedAt:now(),reviewedBy:req.user.id,subscriptionId:sub.id});
-   await notify(payment.userId,'subscription','Оплата подтверждена',`Тариф ${plan.name} активирован.`,{subscriptionId:sub.id});
+   await notify(payment.userId,'subscription','Оплата подтверждена',`Тариф ${plan.name} активирован.`,{subscriptionId:sub.id,key:'payment_approved',plan:plan.name,endsAt:sub.endsAt});
   }
   await log(req.user.id,`payment_${decision}`,'payment',payment.id,{userId:payment.userId});res.json({ok:true,status:decision==='approve'?'approved':'rejected'});
  }));
@@ -168,17 +170,68 @@ export function registerBilling(app,{store,requireUser,production=false,testMode
   patch.updatedAt=now();const updated=await store.update('plans',plan.id,patch);await log(req.user.id,'plan_updated','plan',plan.code,patch);res.json({plan:publicPlan(updated)});
  }));
  app.get('/api/admin/users',requireUser,adminOnly,safe(async(req,res)=>{
-  const users=(await store.all('users')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,200);
-  res.json({users:users.map(u=>({id:u.id,name:u.name,email:u.email,role:u.role,status:u.status||'active',createdAt:u.createdAt}))});
+  const q=String(req.query?.q||'').trim().toLowerCase().slice(0,80);
+  const subs=await store.all('subscriptions');
+  const activeFor=id=>subs.filter(x=>x.userId===id&&['active','cancel_at_period_end'].includes(x.status)&&Date.parse(x.startsAt)<=Date.now()&&Date.parse(x.endsAt)>Date.now()).sort((a,b)=>Date.parse(b.endsAt)-Date.parse(a.endsAt))[0];
+  let users=(await store.all('users')).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  if(q)users=users.filter(u=>String(u.email||'').toLowerCase().includes(q)||String(u.name||'').toLowerCase().includes(q));
+  res.json({users:users.slice(0,200).map(u=>{const ban=banInfo(u),sub=activeFor(u.id);return {id:u.id,name:u.name,email:u.email,role:u.role,status:ban?'suspended':'active',ban,subscription:sub?{planCode:sub.planCode,status:sub.status,endsAt:sub.endsAt,source:sub.source||'receipt'}:null,createdAt:u.createdAt};})});
  }));
+ // Ban for a fixed time (durationHours) or until an admin lifts it (permanent: true). The user sees the end date and the reason.
  app.patch('/api/admin/users/:id/status',requireUser,adminOnly,safe(async(req,res)=>{
   const user=await store.byId('users',req.params.id);if(!user)return fail(res,404,'User unavailable');if(user.id===req.user.id)return fail(res,400,'You cannot change your own account status');
   if(user.role==='admin')return fail(res,403,'Admin accounts cannot be moderated by another Admin');
   const status=req.body?.status;if(!['active','suspended'].includes(status))return fail(res,400,'Invalid status');
-  await store.update('users',user.id,{status,statusUpdatedAt:now(),statusUpdatedBy:req.user.id});
-  const item={id:randomUUID(),adminId:req.user.id,userId:user.id,action:status,reason:String(req.body?.reason||'').slice(0,300),createdAt:now()};await store.insert('moderationLogs',item);await log(req.user.id,'user_status_changed','user',user.id,{status});
-  if(status==='suspended')await notify(user.id,'security','Доступ временно ограничен','Обратитесь в поддержку для уточнения деталей.');
-  res.json({ok:true,status});
+  const reason=String(req.body?.reason||'').trim().slice(0,300);
+  let patch,until=null;
+  if(status==='suspended'){
+   if(req.body?.permanent!==true){
+    const hours=Number(req.body?.durationHours);
+    if(!Number.isFinite(hours)||hours<1||hours>87600)return fail(res,400,'Invalid ban duration');
+    until=new Date(Date.now()+Math.round(hours*3600000)).toISOString();
+   }
+   patch={status,suspendedUntil:until,suspendReason:reason||null};
+  }else patch={status,suspendedUntil:null,suspendReason:null};
+  patch.statusUpdatedAt=now();patch.statusUpdatedBy=req.user.id;
+  await store.update('users',user.id,patch);
+  await store.insert('moderationLogs',{id:randomUUID(),adminId:req.user.id,userId:user.id,action:status,reason,until,createdAt:now()});
+  await log(req.user.id,'user_status_changed','user',user.id,{status,until,permanent:status==='suspended'&&!until,reason});
+  if(status==='suspended')await notify(user.id,'security','Аккаунт заблокирован',until?`Доступ ограничен до ${until}.${reason?` Причина: ${reason}`:''}`:`Доступ ограничен без срока.${reason?` Причина: ${reason}`:''}`,{key:'account_banned',until,permanent:!until,reason});
+  else await notify(user.id,'security','Доступ восстановлен','Администратор снял ограничение с вашего аккаунта.',{key:'account_unbanned'});
+  res.json({ok:true,status,ban:status==='suspended'?{permanent:!until,until,reason}:null});
+ }));
+ // Owner tools: give a plan (replaces the current one), add days to the current plan, or take the plan away.
+ app.post('/api/admin/users/:id/subscription',requireUser,adminOnly,safe(async(req,res)=>{
+  const user=await store.byId('users',req.params.id);if(!user)return fail(res,404,'User unavailable');
+  const action=req.body?.action;if(!['grant','extend','revoke'].includes(action))return fail(res,400,'Invalid subscription action');
+  const days=Number(req.body?.days);
+  if(action!=='revoke'&&(!Number.isInteger(days)||days<1||days>3650))return fail(res,400,'Invalid subscription days');
+  const plans=await ensurePlans();
+  const live=x=>x.userId===user.id&&['active','scheduled','cancel_at_period_end'].includes(x.status)&&Date.parse(x.endsAt)>Date.now();
+  const endLive=async status=>{for(const x of (await store.all('subscriptions')).filter(live))await store.update('subscriptions',x.id,{status,endsAt:now(),updatedAt:now()});};
+  if(action==='grant'){
+   const plan=plans.find(p=>p.code===String(req.body?.planCode||'').toLowerCase()&&p.code!=='free');if(!plan)return fail(res,404,'Plan unavailable');
+   await endLive('replaced');
+   const sub={id:randomUUID(),userId:user.id,planCode:plan.code,status:'active',startsAt:now(),endsAt:new Date(Date.now()+days*86400000).toISOString(),cancelAtPeriodEnd:false,source:'admin',grantedBy:req.user.id,createdAt:now()};
+   await store.insert('subscriptions',sub);
+   await log(req.user.id,'subscription_granted','user',user.id,{planCode:plan.code,days,endsAt:sub.endsAt});
+   await notify(user.id,'subscription','Тариф выдан',`Администратор выдал вам тариф ${plan.name} до ${sub.endsAt}.`,{subscriptionId:sub.id,key:'premium_granted',plan:plan.name,endsAt:sub.endsAt,days});
+   return res.status(201).json({subscription:publicSubscription(sub),plan:publicPlan(plan)});
+  }
+  if(action==='extend'){
+   const current=await currentSubscription(user.id);if(!current)return fail(res,409,'No active subscription to extend');
+   const endsAt=new Date(Math.max(Date.parse(current.endsAt),Date.now())+days*86400000).toISOString();
+   const updated=await store.update('subscriptions',current.id,{endsAt,updatedAt:now(),extendedBy:req.user.id});
+   const plan=plans.find(p=>p.code===current.planCode)||{name:current.planCode,code:current.planCode};
+   await log(req.user.id,'subscription_extended','user',user.id,{planCode:current.planCode,days,endsAt});
+   await notify(user.id,'subscription','Тариф продлён',`Тариф ${plan.name} продлён до ${endsAt}.`,{subscriptionId:current.id,key:'premium_extended',plan:plan.name,endsAt,days});
+   return res.json({subscription:publicSubscription(updated),plan:publicPlan(plan)});
+  }
+  if(!(await store.all('subscriptions')).some(live))return fail(res,409,'No active subscription to revoke');
+  await endLive('revoked');
+  await log(req.user.id,'subscription_revoked','user',user.id,{});
+  await notify(user.id,'subscription','Тариф отключён','Администратор отключил ваш платный тариф.',{key:'premium_revoked'});
+  res.json({ok:true});
  }));
  app.get('/api/admin/moderation',requireUser,adminOnly,safe(async(req,res)=>{
   const [reports,tickets]=await Promise.all([store.all('questionReports'),store.all('supportTickets')]);

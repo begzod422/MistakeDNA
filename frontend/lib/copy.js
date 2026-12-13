@@ -148,6 +148,17 @@ const errorTranslations = {
 // Server-side validation remains in English (stable API contract). Localize all
 // known API errors at the presentation boundary instead of exposing raw text.
 const moreErrors={
+ 'Invalid ban duration':{ru:'Укажи срок блокировки от 1 часа или выбери «Навсегда»',uz:'Blok muddatini kamida 1 soat qilib kiriting yoki «Muddatsiz» ni tanlang',en:'Enter a ban length of at least 1 hour or choose Forever'},
+ 'Invalid subscription action':{ru:'Неизвестное действие с тарифом',uz:'Tarif bilan noma’lum amal',en:'Unknown plan action'},
+ 'Invalid subscription days':{ru:'Укажи срок от 1 до 3650 дней целым числом',uz:'Muddatni 1 dan 3650 kungacha butun son bilan kiriting',en:'Enter a whole number of days from 1 to 3650'},
+ 'No active subscription to extend':{ru:'У пользователя нет активного тарифа, который можно продлить. Выдай тариф',uz:'Foydalanuvchida uzaytiriladigan faol tarif yo‘q. Avval tarif bering',en:'This user has no active plan to extend. Give a plan first'},
+ 'No active subscription to revoke':{ru:'У пользователя нет платного тарифа',uz:'Foydalanuvchida pullik tarif yo‘q',en:'This user has no paid plan'},
+ 'Plan unavailable':{ru:'Такой тариф недоступен',uz:'Bunday tarif mavjud emas',en:'This plan is not available'},
+ 'User unavailable':{ru:'Пользователь не найден',uz:'Foydalanuvchi topilmadi',en:'User not found'},
+ 'Admin accounts cannot be moderated by another Admin':{ru:'Нельзя блокировать другого администратора',uz:'Boshqa administratorni bloklab bo‘lmaydi',en:'You cannot ban another administrator'},
+ 'You cannot change your own account status':{ru:'Нельзя менять статус собственного аккаунта',uz:'O‘z akkauntingiz holatini o‘zgartirib bo‘lmaydi',en:'You cannot change your own account status'},
+ 'Invalid status':{ru:'Неверный статус',uz:'Holat noto‘g‘ri',en:'Invalid status'},
+ 'Invalid decision':{ru:'Неверное решение',uz:'Qaror noto‘g‘ri',en:'Invalid decision'},
  'Test title must contain 3–100 characters':{ru:'Название теста должно содержать от 3 до 100 символов',uz:'Test nomi 3–100 belgidan iborat bo‘lishi kerak',en:'The test title must have 3–100 characters'},
  'A custom test needs 4–20 questions':{ru:'В тесте должно быть от 4 до 20 вопросов',uz:'Testda 4 tadan 20 tagacha savol bo‘lishi kerak',en:'A test needs 4–20 questions'},
  'Each question must have 8–500 characters':{ru:'Каждый вопрос должен содержать от 8 до 500 символов',uz:'Har bir savol 8–500 belgidan iborat bo‘lishi kerak',en:'Each question must have 8–500 characters'},

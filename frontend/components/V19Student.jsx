@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {formatShortDate} from '../lib/admin-copy';
 import Link from 'next/link';
 import {api} from '../lib/api';
 import {t19,issueName} from '../lib/v19';
@@ -30,7 +31,7 @@ export function LanguageLab({locale}){
  {mode==='speaking'&&<><label className="v19-field">{tx('speaking')}<select value={promptId} onChange={e=>setPromptId(e.target.value)}>{prompts.map(p=><option value={p.id} key={p.id}>{p[locale]||p.en}</option>)}</select></label><p className="v19-prompt">{prompt?.[locale]||prompt?.en}</p><button className="button button-outline" type="button" aria-pressed={recording} onClick={voice}>{tx(recording?'stopVoice':'startVoice')}</button></>}
  <label className="v19-field">{tx('textPlaceholder')}<textarea rows={5} minLength={5} maxLength={3000} value={text} onChange={e=>setText(e.target.value)} placeholder={tx('textPlaceholder')}/></label><label className="v19-toggle"><input type="checkbox" checked={useAI} onChange={e=>setUseAI(e.target.checked)}/>{tx('aiOptional')}</label><RequestError error={error}/><button className="button button-primary" onClick={submit} disabled={busy||text.trim().length<5}>{tx('submitText')}</button>
  {result&&<div className="v19-feedback" role="status"><b>{tx('wordCount')}: {result.wordCount} · {tx(result.source==='ai'?'aiSource':'ruleSource')}</b>{result.issues.length?<ul>{result.issues.map(i=><li key={i.code}>{issueName(locale,i.code)}</li>)}</ul>:<p>{tx('noIssues')}</p>}{result.aiText&&<p className="v19-ai-text">{result.aiText}</p>}<small>{tx(result.limitations)}</small></div>}
- {!!history.length&&<details className="v19-details"><summary>{tx('history')} ({history.length})</summary><ul>{history.slice(0,8).map(h=><li key={h.id}>{new Date(h.createdAt).toLocaleDateString()} · {tx(h.kind)} · {h.wordCount} {tx('wordCount').toLowerCase()} · {h.issues.length} {tx('issues').toLowerCase()}</li>)}</ul></details>}
+ {!!history.length&&<details className="v19-details"><summary>{tx('history')} ({history.length})</summary><ul>{history.slice(0,8).map(h=><li key={h.id}>{formatShortDate(h.createdAt,locale)} · {tx(h.kind)} · {h.wordCount} {tx('wordCount').toLowerCase()} · {h.issues.length} {tx('issues').toLowerCase()}</li>)}</ul></details>}
  </Card>;
 }
 export function StudentCourses({locale,topics}){

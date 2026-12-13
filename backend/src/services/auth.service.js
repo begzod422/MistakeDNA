@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import {banInfo,liftExpiredBan} from './ban.service.js';
 import {randomUUID} from 'node:crypto';
 import {store} from '../storage.js';
 import {validateRegistration,passwordError} from '../registration.js';
@@ -30,7 +31,9 @@ export async function authenticate(email, password) {
   const user = (await store.all('users')).find(u => u.email === email.trim().toLowerCase());
   const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
   if (!user || !ok) return {status: 401, error: 'Invalid credentials'};
-  if (user.status === 'suspended') return {status: 403, error: 'Account suspended'};
+  const ban = banInfo(user);
+  if (ban) return {status: 403, error: 'Account suspended', ban};
+  await liftExpiredBan(user);
   // Accounts created before email codes existed have no flag and count as verified.
   if (user.emailVerified === false) return {status: 403, error: 'Email not verified', user};
   return {user};

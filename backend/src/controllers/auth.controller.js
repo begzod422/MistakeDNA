@@ -1,4 +1,5 @@
 import {store} from '../storage.js';
+import {isBanned} from '../services/ban.service.js';
 import {asyncRoute,bad,safeUser} from '../utils/http.js';
 import {registerUser,authenticate,confirmEmail,resetPassword,findUserByEmail} from '../services/auth.service.js';
 import {sendCodeEmail} from '../services/email-code.service.js';
@@ -27,7 +28,7 @@ export const login = asyncRoute(async (req, res) => {
     void sendCodeEmail(result.user, 'verify').catch(e => console.warn('Verification email was not delivered:', e.message));
     return bad(res, 403, 'Email not verified');
   }
-  if (result.error) return bad(res, result.status, result.error);
+  if (result.error) return bad(res, result.status, result.error, result.ban ? {ban: result.ban} : {});
   return respondWithSession(res, result.user);
 });
 
@@ -54,7 +55,7 @@ export const session = asyncRoute(async (req, res) => {
   const payload = req.cookies.md_access ? verifyAccessToken(req.cookies.md_access) : null;
   if (payload) {
     const user = await store.byId('users', payload.sub);
-    if (user && user.status !== 'suspended') return res.json({user: safeUser(user)});
+    if (user && !isBanned(user)) return res.json({user: safeUser(user)});
   }
   if (req.cookies.md_refresh) {
     const renewed = await rotateSession(req.cookies.md_refresh);
@@ -93,7 +94,7 @@ export const resendCode = asyncRoute(async (req, res) => {
 
 export const forgotPassword = asyncRoute(async (req, res) => {
   const user = await findUserByEmail(req.body?.email);
-  if (user && user.status !== 'suspended') void sendCodeEmail(user, 'reset').catch(e => console.warn('Reset email was not delivered:', e.message));
+  if (user && !isBanned(user)) void sendCodeEmail(user, 'reset').catch(e => console.warn('Reset email was not delivered:', e.message));
   res.json({ok: true});
 });
 

@@ -4,7 +4,14 @@ async function request(path,{method='GET',body,headers:extraHeaders,...rest}={})
     response=await fetch('/api'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',...(extraHeaders||{})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...rest});
   }catch{throw new Error('API_UNAVAILABLE');}
   let data={};try{data=await response.json();}catch{}
-  if(!response.ok)throw new Error(data.error || (response.status>=500 ? 'API_UNAVAILABLE' : `HTTP_${response.status}`));
+  if(!response.ok){
+    const error=new Error(data.error || (response.status>=500 ? 'API_UNAVAILABLE' : `HTTP_${response.status}`));
+    if(data.ban){
+      error.ban=data.ban;
+      if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('mistakedna:ban',{detail:data.ban}));
+    }
+    throw error;
+  }
   return data;
 }
 
